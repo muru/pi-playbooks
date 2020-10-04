@@ -11,6 +11,7 @@
       - gvim
       - htop
       - jq
+      - man-db
       - pastebinit
       - perl-rename
       - pv
@@ -24,8 +25,6 @@
   pacman:
     name:
       - go
-      - ruby
-      - nodejs
       - python2
 
 - name: dev dir

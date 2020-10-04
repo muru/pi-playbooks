@@ -1,0 +1,32 @@
+- name: certbot nginx
+  become: yes
+  pacman:
+    name:
+      - certbot-nginx
+
+- name: create certs
+  become: yes
+  shell: |-
+    certbot certonly --nginx {% for domain in domains %} -d '{{ domain }}' {% endfor %}  --agree-tos --email '{{ email }}' --eff-email --manual-public-ip-logging-ok
+  args:
+    creates: '/etc/letsencrypt/live/{{ domains[0] }}/cert.pem'
+
+- name: certbot renewal service
+  become: yes
+  copy:
+    dest: /etc/systemd/system/certbot.service
+    src: certbot.service
+
+- name: certbot renewal timer
+  become: yes
+  copy:
+    dest: /etc/systemd/system/certbot.timer
+    src: certbot.timer
+
+- name: renewal timer
+  become: yes
+  systemd:
+    name: certbot.timer
+    state: started
+    enabled: yes
+    daemon-reload: yes

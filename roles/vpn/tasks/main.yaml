@@ -1,0 +1,61 @@
+- name: install openvpn
+  become: yes
+  pacman:
+    name:
+      - openvpn
+      - jq
+      - iproute2
+      - unzip
+
+- name: tunnelbear config dir
+  become: yes
+  file:
+    path: /etc/openvpn/client/tunnelbear/
+    state: directory
+
+- name: tunnelbear config
+  become: yes
+  unarchive:
+    src: https://s3.amazonaws.com/tunnelbear/linux/openvpn.zip
+    dest: /etc/openvpn/client/tunnelbear/
+    remote_src: yes
+    exclude: __MACOSX
+  register: tbconf
+
+- name: copy tunnelbear config
+  become: yes
+  copy:
+    remote_src: yes
+    src: '/etc/openvpn/client/tunnelbear/openvpn/{{ item.src }}'
+    dest: '/etc/openvpn/client/{{ item.dest }}'
+  loop:
+    - src: 'TunnelBear {{country | title}}.ovpn'
+      dest: 'tb{{country | lower}}.conf'
+    - src: CACertificate.crt
+      dest: CACertificate.crt
+    - src: PrivateKey.key
+      dest: PrivateKey.key
+    - src: UserCertificate.crt
+      dest: UserCertificate.crt
+
+- name: authfile config
+  become: yes
+  lineinfile:
+    path: '/etc/openvpn/client/tb{{country | lower}}.conf'
+    line: 'auth-user-pass /etc/openvpn/client/tb.auth'
+    regexp: 'auth-user-pass'
+
+- name: openvpn client service
+  become: yes
+  systemd:
+    service: 'openvpn-client@tb{{country | lower}}.service'
+    state: started
+    enabled: yes
+
+- name: route table
+  become: yes
+  lineinfile:
+    path: '/etc/iproute2/rt_tables'
+    line: '200 vpn'
+    regexp: '200 vpn'
+    insertafter: EOF

@@ -1,0 +1,26 @@
+- name: kodi
+  become: yes
+  pacman:
+    name:
+      - kodi-rbp4
+      - bluez
+      - python2-pybluez
+      - lsb-release
+      - pulseaudio
+      - unrar
+      - unzip
+
+- name: kodi service
+  become: yes
+  service:
+    name: kodi
+    state: started
+    enabled: yes
+
+- name: gpu config # https://archlinuxarm.org/forum/viewtopic.php?f=60&t=13933#p62005
+  become: yes
+  lineinfile:
+    path: /boot/config.txt
+    line: dtoverlay=vc4-fkms-v3d
+    regexp: '^\s*dtoverlay=vc4-fkms-v3d'
+    insertafter: 'gpu_mem'

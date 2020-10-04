@@ -1,0 +1,20 @@
+- hosts:
+  - all
+  tasks:
+    - name: mount disk
+      become: yes
+      mount:
+        path: "{{ item.dir }}"
+        src: "{{ item.disk }}"
+        fstype: "{{ item.type }}"
+        opts: "{{ item.opts }}"
+        state: mounted
+      loop:
+        - dir: "{{ '~/bro3886' | expanduser }}"
+          disk: UUID=da685eda-664d-459e-a726-997c78e45212
+          type: ext4
+          opts: defaults,nofail
+        - dir: "{{ '~/bro3886/1t' | expanduser }}"
+          disk: UUID=4f2f22a3-26af-46d3-8c6d-a60156666273
+          type: ext4
+          opts: defaults,nofail

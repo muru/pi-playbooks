@@ -6,7 +6,7 @@
       pacman:
         name:
           - deluge
-          - python2-mako
+          - python-mako
 
     - name: deluge services
       become: yes
@@ -18,20 +18,15 @@
           - deluge-web
           - deluged
 
-    - name: kodi
+    - name: transmission
       become: yes
       pacman:
         name:
-          - kodi-rbp3
-          - bluez
-          - lsb-release 
-          - pulseaudio
-          - unrar
-          - unzip
+          - transmission-cli
 
-    - name: kodi service
+    - name: transmission service
       become: yes
       service:
-        name: kodi
+        name: transmission
         state: started
         enabled: yes

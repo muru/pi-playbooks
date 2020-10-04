@@ -1,0 +1,59 @@
+- name: nginx
+  become: yes
+  pacman:
+    name:
+      - nginx
+
+- name: dhparam for nginx
+  become: yes
+  get_url:
+    url: https://ssl-config.mozilla.org/ffdhe2048.txt
+    dest: /etc/nginx/dhparam.pem
+    mode: '0400'
+  notify:
+    - restart nginx
+
+- name: nginx directory
+  become: yes
+  file:
+    path: /etc/nginx/sites-enabled
+    state: directory
+  notify:
+    - restart nginx
+
+- name: include directory
+  become: yes
+  lineinfile:
+    path: /etc/nginx/nginx.conf
+    line: include sites-enabled/*;
+    regexp: '^\s*include\s*sites-enabled.*'
+    insertafter: 'http {'
+  notify:
+    - restart nginx
+
+- name: default site config
+  become: yes
+  template:
+    src: default.j2
+    dest: /etc/nginx/sites-enabled/default
+    mode: '0644'
+  notify:
+    - restart nginx
+
+- name: additional site config
+  become: yes
+  when: nginx_sites is defined
+  template:
+    src: "{{item.template}}"
+    dest: "/etc/nginx/sites-enabled/{{item.config}}"
+    mode: '0644'
+  with_items: "{{ nginx_sites | default([]) }}"
+  notify:
+    - restart nginx
+
+- name: start nginx
+  become: yes
+  service:
+    name: nginx
+    state: started
+    enabled: yes

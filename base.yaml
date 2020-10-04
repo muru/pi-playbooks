@@ -2,4 +2,22 @@
   - all
   roles:
     - {role: 'base', tags: 'base'}
+    - {role: 'nginx', tags: 'nginx'}
+    - {role: 'letsencrypt', tags: 'letsencrypt'}
+    - {role: 'vpn', tags: 'vpn'}
+  vars:
+    proxy_locations:
+      - location: /txn
+        site_name: "http://10.0.0.1:9091/txn"
+      - location: /dlg
+        site_name: "http://10.0.0.1:8112/"
+        extra_proxy_config: |-
+          proxy_set_header X-Deluge-Base "/dlg/";
+          add_header X-Frame-Options SAMEORIGIN;
 
+    domains:
+      - pi.muru.dev
+    email:
+      - muru@muru.dev
+
+    country: ROMANIA
