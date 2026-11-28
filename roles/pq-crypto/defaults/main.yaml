@@ -1,0 +1,7 @@
+---
+# Key exchange groups offered by nginx, hybrid post-quantum first.
+nginx_ecdh_curve: X25519MLKEM768:X25519:prime256v1:secp384r1
+nginx_ssl_files:
+  - /etc/nginx/sites-enabled/https
+# Certificates to reissue with an ECDSA key if they are still RSA.
+ecdsa_cert_domains: []

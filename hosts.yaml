@@ -1,6 +1,32 @@
 ---
 all:
   children:
-    pi:
+    chroot:
       hosts:
-        pi.muru.dev
+        /mnt:
+          ansible_connection: community.general.chroot
+          ansible_chroot_exe: schroot
+          ansible_chroot_disable_root_check: true
+          fqdn: pi.muru.dev
+          disk: sdc
+    ssh:
+      hosts:
+        pi5:
+    arch:
+      hosts:
+        pi5:
+        pi:
+        cthulhu:
+    ubuntu:
+      hosts:
+        dpi:
+          ansible_user: root
+        kl.i.muru.dev:
+        mh.i.muru.dev:
+    monitored:
+      children:
+        arch:
+        ubuntu:
+    nginx:
+      hosts:
+        pi5:

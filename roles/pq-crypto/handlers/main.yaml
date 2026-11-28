@@ -1,0 +1,12 @@
+---
+- name: reload nginx
+  become: yes
+  service:
+    name: nginx
+    state: reloaded
+
+- name: reload sshd
+  become: yes
+  service:
+    name: "{{ 'ssh' if ansible_facts['os_family'] == 'Debian' else 'sshd' }}"
+    state: reloaded

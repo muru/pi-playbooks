@@ -1,0 +1,74 @@
+---
+# SSH: OpenSSH >= 9.0 defaults to a post-quantum hybrid (sntrup761x25519; mlkem768x25519 from 10.0).
+# Nothing to configure, only make sure nothing pins it away.
+- name: effective sshd key exchange
+  become: yes
+  command: sshd -T
+  register: sshd_effective
+  changed_when: false
+  check_mode: no
+
+- name: sshd offers a post-quantum key exchange
+  assert:
+    that: sshd_effective.stdout is search('(?mi)^kexalgorithms .*(mlkem|sntrup)')
+    fail_msg: sshd_config disables the post-quantum key exchange algorithms
+
+# Host keys: serve only ed25519 (plus the hybrid ML-DSA key where it exists), no RSA/ECDSA/DSA.
+- name: available host keys
+  stat:
+    path: "/etc/ssh/ssh_host_{{ item }}_key"
+  loop: [ed25519, mldsa44_ed25519]
+  register: host_keys
+
+- name: restrict host keys
+  become: yes
+  copy:
+    dest: /etc/ssh/sshd_config.d/01-host-keys.conf
+    content: |
+      {% for k in host_keys.results if k.stat.exists %}
+      HostKey /etc/ssh/ssh_host_{{ k.item }}_key
+      {% endfor %}
+    owner: root
+    group: root
+    mode: '0644'
+    validate: sshd -t -f %s
+  notify: reload sshd
+
+# HTTPS: nginx must be built with OpenSSL >= 3.5 for X25519MLKEM768.
+- name: nginx hosts
+  when: "'nginx' in group_names"
+  block:
+    - name: hybrid post-quantum group for TLS
+      become: yes
+      lineinfile:
+        path: "{{ item }}"
+        regexp: '^\s*ssl_ecdh_curve\s'
+        line: "ssl_ecdh_curve {{ nginx_ecdh_curve }};"
+      loop: "{{ nginx_ssl_files }}"
+      notify: reload nginx
+
+    - name: check nginx configuration
+      become: yes
+      command: nginx -t
+      changed_when: false
+      check_mode: no
+
+    - name: current certificate key types
+      become: yes
+      shell: >-
+        openssl x509 -in /etc/letsencrypt/live/{{ item }}/cert.pem -noout -text
+        | grep -q 'Public Key Algorithm: rsaEncryption'
+      loop: "{{ ecdsa_cert_domains }}"
+      register: rsa_certs
+      failed_when: false
+      changed_when: false
+      check_mode: no
+
+    - name: reissue RSA certificates as ECDSA
+      become: yes
+      command: >-
+        certbot certonly --nginx --cert-name {{ item.item }} -d {{ item.item }}
+        --key-type ecdsa --force-renewal --non-interactive
+      loop: "{{ rsa_certs.results }}"
+      when: item.rc == 0
+      notify: reload nginx

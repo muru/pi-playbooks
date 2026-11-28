@@ -1,0 +1,84 @@
+---
+# Exports pending-update counts and reboot-required for node_exporter's textfile collector.
+- name: Arch hosts
+  when: ansible_facts['os_family'] == 'Archlinux'
+  block:
+    - name: pacman-contrib (checkupdates)
+      become: yes
+      pacman:
+        name: pacman-contrib
+
+    - name: textfile directory
+      become: yes
+      file:
+        path: "{{ textfile_dir }}"
+        state: directory
+        mode: '0755'
+
+    - name: exporter script
+      become: yes
+      copy:
+        src: pacman-updates-textfile
+        dest: /usr/local/bin/pacman-updates-textfile
+        mode: '0755'
+
+    - name: exporter units
+      become: yes
+      copy:
+        src: "{{ item }}"
+        dest: "/etc/systemd/system/{{ item }}"
+        mode: '0644'
+      loop:
+        - pacman-updates-textfile.service
+        - pacman-updates-textfile.timer
+
+    - name: refresh metrics after every pacman transaction
+      become: yes
+      copy:
+        src: pacman-updates-textfile.hook
+        dest: /etc/pacman.d/hooks/pacman-updates-textfile.hook
+        mode: '0644'
+
+    - name: hourly timer
+      become: yes
+      systemd:
+        name: pacman-updates-textfile.timer
+        state: started
+        enabled: yes
+        daemon_reload: yes
+
+    - name: enable node_exporter textfile collector
+      become: yes
+      lineinfile:
+        path: /etc/conf.d/prometheus-node-exporter
+        regexp: '^NODE_EXPORTER_ARGS='
+        line: 'NODE_EXPORTER_ARGS="--collector.textfile.directory={{ textfile_dir }}"'
+        create: yes
+        mode: '0644'
+      notify: restart node_exporter
+
+    - name: first run of the exporter
+      become: yes
+      command: systemctl start pacman-updates-textfile.service
+      when: not ansible_check_mode
+      changed_when: false
+
+# prometheus-node-exporter-collectors already ships the apt collector and its timer, and
+# points node_exporter at its own textfile directory. apt_upgrades_pending has no series
+# when nothing is pending, so dashboards and alerts must tolerate that.
+- name: Ubuntu hosts
+  when: ansible_facts['os_family'] == 'Debian'
+  block:
+    - name: node_exporter collectors
+      become: yes
+      apt:
+        name:
+          - prometheus-node-exporter
+          - prometheus-node-exporter-collectors
+
+    - name: apt collector timer
+      become: yes
+      systemd:
+        name: prometheus-node-exporter-apt.timer
+        state: started
+        enabled: yes

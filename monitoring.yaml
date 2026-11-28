@@ -1,0 +1,10 @@
+# Update-count metrics and post-quantum crypto checks for all monitored systems.
+# dpi needs a sudo password: run with -K.
+- hosts: monitored
+  vars:
+    textfile_dir: /var/lib/node_exporter/textfile
+    ecdsa_cert_domains:
+      - pi.muru.dev
+  roles:
+    - {role: 'update-metrics', tags: 'update-metrics'}
+    - {role: 'pq-crypto', tags: 'pq-crypto'}
