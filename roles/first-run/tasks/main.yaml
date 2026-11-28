@@ -1,36 +1,105 @@
 ---
 - name: Run the equivalent of "pacman -Syu" as a separate step
-  pacman:
+  community.general.pacman:
     update_cache: yes
     upgrade: yes
 
 - name: base-devel
-  pacman:
+  community.general.pacman:
     name:
       - base-devel
       - inetutils
       - git
       - rsync
+      - sudo
 
 - name: shells
-  pacman:
+  community.general.pacman:
     name:
       - bash
       - dash
       - fish
-      - mksh
       - tcsh
       - zsh
 
 - name: set hostname
-  hostname:
-    name: "{{  inventory_hostname }}"
+  when: ansible_connection != 'community.general.chroot'
+  ansible.builtin.hostname:
+    name: "{{  fqdn }}"
+
+- name: set hostname file
+  ansible.builtin.copy:
+    dest: "/etc/hostname"
+    content: "{{ fqdn }}"
+
+- name: Prompt for password
+  ansible.builtin.pause:
+    prompt: "Enter password for user {{user.name}}: "
+  register: password_input
+  when: password is not defined
+
+- set_fact:
+    password: "{{ password_input.user_input }}"
+  when: password is not defined
+
+- name: groups for user
+  ansible.builtin.replace:
+    path: "/etc/group"
+    regexp: "{{ default_user }}"
+    replace: "{{ user.name }}"
 
 - name: delete default user
-  user:
-    name: "{{ item }}"
+  ansible.builtin.user:
+    name: "{{ default_user }}"
     state: absent
     remove: yes
-  loop:
-    - alarm
-    - ubuntu
+
+- name: add my user
+  ansible.builtin.user:
+    name: "{{ user.name }}"
+    comment: "{{ user.gecos }}"
+    shell: "{{ user.shell }}"
+    home: "{{ user.home }}"
+    create_home: yes
+    uid: 1000
+    password: "{{password | password_hash('sha512', 65534 | random(seed=inventory_hostname) | string)}}"
+
+- name: setup dotfiles
+  become: yes
+  become_user: "{{ user.name }}"
+  ansible.builtin.git:
+    repo: "{{ user.dotfiles }}"
+    dest: "{{ user.home }}/dev/home"
+    accept_newhostkey: yes
+
+- name: dotfiles copy
+  become: yes
+  become_user: "{{ user.name }}"
+  ansible.builtin.copy:
+    dest: "{{ user.home }}"
+    src: "{{ user.home }}/dev/home"
+    remote_src: true
+
+
+- name: set CONFLOCAL env var
+  ansible.builtin.copy:
+    dest: "{{ user.home }}/.zshenv"
+    content: |
+      CONFLOCAL=pi
+    owner: "{{ user.name }}"
+    group: "{{ user.name }}"
+    mode: '0644'
+
+- name: authorized keys
+  ansible.posix.authorized_key:
+    user: "{{ user.name }}"
+    key: "{{ user.keys_url }}"
+
+- name: add user to sudoers
+  community.general.sudoers:
+    name: "99-{{ user.name }}-default"
+    runas: ALL
+    user: "{{ user.name }}"
+    commands:
+      - ALL
+    nopassword: true

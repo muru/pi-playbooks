@@ -1,4 +1,8 @@
 - hosts: all
+  become: yes
+  vars_prompt:
+    - name: hostname
+      prompt: "Hostname"
+      private: no
   roles:
     - {role: 'first-run', tags: 'first-run'}
-  remote_user: root

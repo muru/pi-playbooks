@@ -1,10 +1,10 @@
 - hosts:
-  - all
+  - ssh
   roles:
     - {role: 'base', tags: 'base'}
     - {role: 'nginx', tags: 'nginx'}
-    - {role: 'letsencrypt', tags: 'letsencrypt'}
-    - {role: 'vpn', tags: 'vpn'}
+    #- {role: 'letsencrypt', tags: 'letsencrypt'}
+    #- {role: 'vpn', tags: 'vpn'}
   vars:
     proxy_locations:
       - location: /txn

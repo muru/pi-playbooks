@@ -1,0 +1,10 @@
+---
+default_user: alarm
+
+user:
+  name: muru
+  gecos: Murukesh Mohanan
+  shell: /bin/zsh
+  home: /home/muru
+  keys_url:  "https://github.com/muru.keys"
+  dotfiles: "https://github.com/muru/home.git"

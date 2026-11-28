@@ -6,10 +6,10 @@
       pacman:
         name:
           - deluge
-          - python-mako
 
     - name: deluge services
       become: yes
+      when: ansible_connection != 'community.general.chroot'
       service:
         name: "{{ item}}"
         state: started
@@ -25,8 +25,13 @@
           - transmission-cli
 
     - name: transmission service
+      when: ansible_connection != 'community.general.chroot'
       become: yes
       service:
         name: transmission
         state: started
         enabled: yes
+
+- hosts: all
+  roles:
+    - {role: 'kodi', tags: 'kodi'}

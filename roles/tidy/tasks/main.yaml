@@ -1,0 +1,23 @@
+- name: umount parition 1 (boot)
+  become: yes
+  mount:
+    path: "{{mntdir}}/boot"
+    src: "/dev/{{disk}}1"
+    state: unmounted
+    fstab: "{{fstab}}"
+
+- name: umount parition 2 (root)
+  become: yes
+  mount:
+    path: "{{mntdir}}"
+    src: "/dev/{{disk}}2"
+    state: unmounted
+    fstab: "{{fstab}}"
+
+- name: cleanup temps
+  file:
+    path: "{{item}}"
+    state: absent
+  loop:
+    - "{{fstab}}"
+
