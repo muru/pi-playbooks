@@ -1,0 +1,11 @@
+[Unit]
+Description=Frequent Argon One metrics for node_exporter
+
+[Timer]
+OnActiveSec=5s
+OnBootSec=1min
+OnUnitActiveSec=15s
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

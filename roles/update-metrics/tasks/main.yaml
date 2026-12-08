@@ -82,3 +82,32 @@
         name: prometheus-node-exporter-apt.timer
         state: started
         enabled: yes
+
+# Needs argononed with `argonone-cli --json`; the textfile collector is enabled by the Arch block.
+- name: Argon One case metrics
+  when: "'argon' in group_names"
+  block:
+    - name: exporter script
+      become: yes
+      copy:
+        src: argonone-textfile
+        dest: /usr/local/bin/argonone-textfile
+        mode: '0755'
+
+    - name: exporter units
+      become: yes
+      copy:
+        src: "{{ item }}"
+        dest: "/etc/systemd/system/{{ item }}"
+        mode: '0644'
+      loop:
+        - argonone-textfile.service
+        - argonone-textfile.timer
+
+    - name: frequent timer
+      become: yes
+      systemd:
+        name: argonone-textfile.timer
+        state: started
+        enabled: yes
+        daemon_reload: yes

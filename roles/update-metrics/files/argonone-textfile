@@ -1,0 +1,52 @@
+#!/usr/bin/python3
+# Writes Argon One fan/temperature metrics for node_exporter's textfile collector,
+# using the JSON output of argonone-cli.
+import json
+import os
+import subprocess
+import sys
+import tempfile
+
+DIR = "/var/lib/node_exporter/textfile"
+OUT = os.path.join(DIR, "argonone.prom")
+
+try:
+    raw = subprocess.run(["argonone-cli", "-j"], check=True, capture_output=True, text=True, timeout=10).stdout
+    data = json.loads(raw[raw.index("{"):])
+except (OSError, subprocess.SubprocessError, ValueError):
+    # Don't leave stale values behind when the daemon is down
+    try:
+        os.remove(OUT)
+    except FileNotFoundError:
+        pass
+    sys.exit(1)
+
+fan, temp, daemon = data["fan"], data["temperature"], data["daemon"]
+metrics = [
+    ("argonone_fan_speed_percent", "Current Argon One fan speed.", fan["speed"]),
+    ("argonone_temperature_celsius", "CPU temperature as seen by argononed.", temp["system"]),
+    ("argonone_temperature_max_celsius", "Highest temperature seen since argononed started.", temp["max"]),
+    ("argonone_temperature_min_celsius", "Lowest temperature seen since argononed started.", temp["min"]),
+    ("argonone_daemon_warnings", "Warnings counted by argononed.", daemon["warnings"]),
+    ("argonone_daemon_errors", "Errors counted by argononed.", daemon["errors"]),
+    ("argonone_daemon_critical_errors", "Critical errors counted by argononed.", daemon["critical_errors"]),
+]
+
+lines = []
+for name, help_text, value in metrics:
+    lines += [f"# HELP {name} {help_text}", f"# TYPE {name} gauge", f"{name} {value}"]
+lines += [
+    "# HELP argonone_fan_mode Current argononed fan mode.",
+    "# TYPE argonone_fan_mode gauge",
+    f'argonone_fan_mode{{mode="{fan["mode"]}"}} 1',
+]
+
+fd, tmp = tempfile.mkstemp(dir=DIR, prefix=".argonone.")
+try:
+    with os.fdopen(fd, "w") as f:
+        f.write("\n".join(lines) + "\n")
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, OUT)
+except BaseException:
+    os.remove(tmp)
+    raise

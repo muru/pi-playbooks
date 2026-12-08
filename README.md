@@ -3,7 +3,7 @@ Playbook for my Raspberry Pi
 
 ## Monitored systems
 
-`hosts.yaml` groups hosts as `arch` (pi5, pi, cthulhu) and `ubuntu` (dpi, kl, mh); both are in `monitored`.
+`hosts.yaml` groups hosts as `arch` (pi5, pi, cthulhu) and `ubuntu` (dpi, kl, mh); both are in `monitored`. `argon` (pi5, pi) are the hosts in an Argon One case, which also export fan speed and temperature (needs `argononed` with `argonone-cli --json`).
 
     ansible-playbook -i hosts.yaml monitoring.yaml --check --diff   # dry run
     ansible-playbook -i hosts.yaml monitoring.yaml -K               # dpi needs a sudo password

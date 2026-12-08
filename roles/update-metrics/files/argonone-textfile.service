@@ -1,0 +1,7 @@
+[Unit]
+Description=Export Argon One fan and temperature for node_exporter
+After=argononed.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/argonone-textfile

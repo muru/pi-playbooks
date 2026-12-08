@@ -23,6 +23,10 @@ all:
           ansible_user: root
         kl.i.muru.dev:
         mh.i.muru.dev:
+    argon:
+      hosts:
+        pi5:
+        pi:
     monitored:
       children:
         arch:
