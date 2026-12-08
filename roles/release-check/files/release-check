@@ -49,6 +49,8 @@ def numbers(text, version_re=None):
 def latest_github(src, vre):
     releases = fetch(f"https://api.github.com/repos/{src['repo']}/releases?per_page=30")
     tags = [r["tag_name"] for r in releases if not r["draft"] and not r["prerelease"]]
+    # The list endpoint can omit releases that /releases/latest returns
+    tags.append(fetch(f"https://api.github.com/repos/{src['repo']}/releases/latest")["tag_name"])
     tags = [t for t in tags if re.search(src.get("tag_re", r"\d"), t)]
     if not tags:
         raise ValueError("no stable releases")
