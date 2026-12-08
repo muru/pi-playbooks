@@ -2,7 +2,7 @@
 release_check_items:
   - name: rocm-device-metrics-exporter
     source: {type: github, repo: ROCm/device-metrics-exporter}
-    installed: {type: docker, container: docker-prometheus-grafana-develop-amd_monitoring-1}
+    installed: {type: docker, container: monitoring-amd_monitoring-1}
   - name: ge-proton
     source: {type: github, repo: GloriousEggroll/proton-ge-custom}
     installed: {type: glob, pattern: /home/muru/.local/share/Steam/compatibilitytools.d/GE-Proton*}
