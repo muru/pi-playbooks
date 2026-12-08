@@ -9,6 +9,7 @@ Writes Prometheus metrics for node_exporter's textfile collector. Configuration 
      "source": {"type": "github", "repo": "grafana/grafana"}      # (tag_re optional) or {"type": "ghcr", "image": "o/r", "tag_re": "^v\\d+\\.\\d+\\.\\d+$"}
      "installed": {"type": "docker", "container": "name"}         # or {"type": "command", "cmd": [...], "re": "..."}
                                                                   # or {"type": "glob", "pattern": "..."}
+     "url": "optional release page, {tag} is replaced by the latest tag (GitHub sources default to the release page)",
      "version_re": "optional regex; group 1 (or the whole match) is the version to compare"}]}
 
 Versions are compared as tuples of the integers they contain. If the installed version has
@@ -105,7 +106,9 @@ def check(item):
     _, latest = numbers(latest_raw, vre)
     _, installed = numbers(installed_raw, vre)
     outdated = latest[:len(installed)] > installed
-    return installed_raw, latest_raw, outdated
+    template = item.get("url") or (
+        f"https://github.com/{src['repo']}/releases/tag/{{tag}}" if src["type"] == "github" else "")
+    return installed_raw, latest_raw, outdated, template.replace("{tag}", latest_raw)
 
 
 def main():
@@ -123,9 +126,9 @@ def main():
     for item in cfg["items"]:
         name = item["name"]
         try:
-            installed, latest, outdated = check(item)
+            installed, latest, outdated, url = check(item)
             results.append(f'software_update_available{{name="{esc(name)}",installed="{esc(installed)}",'
-                           f'latest="{esc(latest)}"}} {int(outdated)}')
+                           f'latest="{esc(latest)}",url="{esc(url)}"}} {int(outdated)}')
             results.append(f'software_release_check_ok{{name="{esc(name)}"}} 1')
         except Exception as e:
             print(f"{name}: {e}", file=sys.stderr)

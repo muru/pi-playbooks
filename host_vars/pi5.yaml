@@ -6,6 +6,7 @@ release_check_items:
   - name: continuwuity
     source: {type: ghcr, image: continuwuity/continuwuity, tag_re: '^v\d+\.\d+\.\d+$'}
     installed: {type: docker, container: continuwuity-homeserver-1}
+    url: https://forgejo.ellis.link/continuwuation/continuwuity/releases/tag/{tag}
   - name: element-web
     source: {type: github, repo: element-hq/element-web, tag_re: '^v\d+\.\d+\.\d+$'}
     installed: {type: docker, container: continuwuity-element-web-1}
