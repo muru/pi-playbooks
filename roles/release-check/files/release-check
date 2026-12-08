@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""Compare locally installed versions of non-repo software with upstream releases.
+
+Writes Prometheus metrics for node_exporter's textfile collector. Configuration is JSON
+(default /etc/release-check.json):
+
+  {"textfile_dir": "...", "items": [{
+     "name": "grafana",
+     "source": {"type": "github", "repo": "grafana/grafana"}      # (tag_re optional) or {"type": "ghcr", "image": "o/r", "tag_re": "^v\\d+\\.\\d+\\.\\d+$"}
+     "installed": {"type": "docker", "container": "name"}         # or {"type": "command", "cmd": [...], "re": "..."}
+                                                                  # or {"type": "glob", "pattern": "..."}
+     "version_re": "optional regex; group 1 (or the whole match) is the version to compare"}]}
+
+Versions are compared as tuples of the integers they contain. If the installed version has
+fewer components (e.g. a Docker tag "12.4"), only that many components are compared.
+"""
+import glob
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+
+UA = {"User-Agent": "release-check"}
+
+
+def fetch(url, headers=None):
+    req = urllib.request.Request(url, headers={**UA, **(headers or {})})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.load(r)
+
+
+def numbers(text, version_re=None):
+    if version_re:
+        m = re.search(version_re, text)
+        if not m:
+            raise ValueError(f"{text!r} does not match {version_re!r}")
+        text = m.group(1) if m.groups() else m.group(0)
+    nums = tuple(int(n) for n in re.findall(r"\d+", text))
+    if not nums:
+        raise ValueError(f"no version in {text!r}")
+    return text, nums
+
+
+def latest_github(src, vre):
+    releases = fetch(f"https://api.github.com/repos/{src['repo']}/releases?per_page=30")
+    tags = [r["tag_name"] for r in releases if not r["draft"] and not r["prerelease"]]
+    tags = [t for t in tags if re.search(src.get("tag_re", r"\d"), t)]
+    if not tags:
+        raise ValueError("no stable releases")
+    return max(tags, key=lambda t: numbers(t, vre)[1])
+
+
+def latest_ghcr(src, vre):
+    image = src["image"]
+    token = fetch(f"https://ghcr.io/token?scope=repository:{image}:pull")["token"]
+    tags = fetch(f"https://ghcr.io/v2/{image}/tags/list?n=1000",
+                 {"Authorization": f"Bearer {token}"})["tags"]
+    pattern = re.compile(src.get("tag_re", r"^v?\d+(\.\d+)*$"))
+    tags = [t for t in tags if pattern.search(t)]
+    if not tags:
+        raise ValueError("no matching tags")
+    return max(tags, key=lambda t: numbers(t, vre)[1])
+
+
+def installed_version(spec, vre):
+    kind = spec["type"]
+    if kind == "docker":
+        image = subprocess.check_output(
+            ["docker", "inspect", "--format", "{{.Config.Image}}", spec["container"]],
+            text=True, stderr=subprocess.PIPE).strip()
+        return image.rsplit(":", 1)[1] if ":" in image.rsplit("/", 1)[-1] else "latest"
+    if kind == "command":
+        out = subprocess.check_output(spec["cmd"], text=True, stderr=subprocess.STDOUT)
+        m = re.search(spec["re"], out)
+        if not m:
+            raise ValueError("version not found in command output")
+        return m.group(1) if m.groups() else m.group(0)
+    if kind == "glob":
+        names = [os.path.basename(p) for p in glob.glob(spec["pattern"])]
+        found = []
+        for n in names:
+            try:
+                found.append((numbers(n, vre)[1], n))
+            except ValueError:
+                pass
+        if not found:
+            raise ValueError("nothing installed matches")
+        return max(found)[1]
+    raise ValueError(f"unknown installed type {kind!r}")
+
+
+def esc(s):
+    return s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ")
+
+
+def check(item):
+    src = item["source"]
+    vre = item.get("version_re")
+    latest_raw = {"github": latest_github, "ghcr": latest_ghcr}[src["type"]](src, vre)
+    installed_raw = installed_version(item["installed"], vre)
+    _, latest = numbers(latest_raw, vre)
+    _, installed = numbers(installed_raw, vre)
+    outdated = latest[:len(installed)] > installed
+    return installed_raw, latest_raw, outdated
+
+
+def main():
+    cfg_path = sys.argv[1] if len(sys.argv) > 1 else "/etc/release-check.json"
+    with open(cfg_path) as f:
+        cfg = json.load(f)
+
+    lines = [
+        "# HELP software_update_available 1 if a newer upstream release exists.",
+        "# TYPE software_update_available gauge",
+        "# HELP software_release_check_ok 1 if the last check of this item succeeded.",
+        "# TYPE software_release_check_ok gauge",
+    ]
+    results = []
+    for item in cfg["items"]:
+        name = item["name"]
+        try:
+            installed, latest, outdated = check(item)
+            results.append(f'software_update_available{{name="{esc(name)}",installed="{esc(installed)}",'
+                           f'latest="{esc(latest)}"}} {int(outdated)}')
+            results.append(f'software_release_check_ok{{name="{esc(name)}"}} 1')
+        except Exception as e:
+            print(f"{name}: {e}", file=sys.stderr)
+            results.append(f'software_release_check_ok{{name="{esc(name)}"}} 0')
+    lines += sorted(results, key=lambda s: (not s.startswith("software_update"), s))
+    lines += [
+        "# HELP software_release_check_timestamp_seconds Time of the last release check run.",
+        "# TYPE software_release_check_timestamp_seconds gauge",
+        f"software_release_check_timestamp_seconds {int(time.time())}",
+    ]
+
+    out = os.path.join(cfg["textfile_dir"], "release-check.prom")
+    fd, tmp = tempfile.mkstemp(dir=cfg["textfile_dir"], prefix=".release-check.")
+    with os.fdopen(fd, "w") as f:
+        f.write("\n".join(lines) + "\n")
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, out)
+
+
+if __name__ == "__main__":
+    main()

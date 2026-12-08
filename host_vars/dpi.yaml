@@ -1,0 +1,6 @@
+---
+release_check_textfile_dir: /var/lib/prometheus/node-exporter
+release_check_items:
+  - name: headscale
+    source: {type: github, repo: juanfont/headscale}
+    installed: {type: command, cmd: [headscale, version], re: 'v\d+\.\d+\.\d+'}

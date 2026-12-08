@@ -1,0 +1,8 @@
+[Unit]
+Description=Check upstream releases of manually installed software
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/release-check

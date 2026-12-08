@@ -1,0 +1,7 @@
+# Upstream release checks for software not installed from the distro repositories.
+# Per-host items live in host_vars/. dpi needs a sudo password: run with -K.
+- hosts: pi5:cthulhu:dpi
+  vars:
+    textfile_dir: /var/lib/node_exporter/textfile
+  roles:
+    - {role: 'release-check', tags: 'release-check'}

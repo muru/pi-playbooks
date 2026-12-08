@@ -10,5 +10,8 @@ Playbook for my Raspberry Pi
 
 - `update-metrics`: pending-update and reboot-required metrics for node_exporter. Arch uses a textfile exporter
   (`checkupdates`, hourly timer plus a pacman hook); Ubuntu uses the stock `prometheus-node-exporter-collectors` apt timer.
+- `release-check` (`release-check.yaml`, pi5/cthulhu/dpi): every 6 hours compares software not installed from the
+  repositories (Docker images, headscale, GE-Proton) with upstream GitHub releases or ghcr tags and exports
+  `software_update_available`. Tracked items are listed per host in `host_vars/`.
 - `pq-crypto`: asserts sshd offers a post-quantum key exchange (OpenSSH >= 9.0 defaults to one), enables
   `X25519MLKEM768` in nginx (group `nginx`, needs OpenSSL >= 3.5) and reissues RSA certificates as ECDSA.

@@ -1,0 +1,40 @@
+---
+# Reports newer upstream releases for software not installed from the distro repositories.
+# Needs release_check_items (see host_vars) and a node_exporter textfile directory.
+- name: checker script
+  become: yes
+  copy:
+    src: release-check
+    dest: /usr/local/bin/release-check
+    mode: '0755'
+
+- name: configuration
+  become: yes
+  copy:
+    content: "{{ {'textfile_dir': release_check_textfile_dir | default(textfile_dir), 'items': release_check_items} | to_nice_json }}\n"
+    dest: /etc/release-check.json
+    mode: '0644'
+
+- name: units
+  become: yes
+  copy:
+    src: "{{ item }}"
+    dest: "/etc/systemd/system/{{ item }}"
+    mode: '0644'
+  loop:
+    - release-check.service
+    - release-check.timer
+
+- name: timer
+  become: yes
+  systemd:
+    name: release-check.timer
+    state: started
+    enabled: yes
+    daemon_reload: yes
+
+- name: first run
+  become: yes
+  command: systemctl start release-check.service
+  when: not ansible_check_mode
+  changed_when: false

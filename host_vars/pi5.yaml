@@ -1,0 +1,17 @@
+---
+release_check_items:
+  - name: grafana
+    source: {type: github, repo: grafana/grafana}
+    installed: {type: docker, container: monitoring-grafana-1}
+  - name: continuwuity
+    source: {type: ghcr, image: continuwuity/continuwuity, tag_re: '^v\d+\.\d+\.\d+$'}
+    installed: {type: docker, container: continuwuity-homeserver-1}
+  - name: element-web
+    source: {type: github, repo: element-hq/element-web, tag_re: '^v\d+\.\d+\.\d+$'}
+    installed: {type: docker, container: continuwuity-element-web-1}
+  - name: matrix-alertmanager-receiver
+    source: {type: github, repo: metio/matrix-alertmanager-receiver}
+    installed: {type: docker, container: monitoring-matrix-receiver-1}
+  - name: jellyfin
+    source: {type: github, repo: jellyfin/jellyfin}
+    installed: {type: docker, container: jellyfin}

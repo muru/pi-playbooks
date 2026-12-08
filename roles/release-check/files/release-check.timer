@@ -1,0 +1,10 @@
+[Unit]
+Description=Check upstream releases every 6 hours
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=6h
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target
