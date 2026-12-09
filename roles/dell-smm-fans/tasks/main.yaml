@@ -1,0 +1,23 @@
+# The BIOS vendor is "Alienware" rather than "Dell", so the driver needs ignore_dmi=1.
+# Read-only: fan control (restricted=0) stays off.
+- name: dell-smm-hwmon options
+  become: yes
+  copy:
+    dest: /etc/modprobe.d/dell-smm-hwmon.conf
+    content: |
+      options dell-smm-hwmon ignore_dmi=1
+    mode: '0644'
+
+- name: load dell-smm-hwmon at boot
+  become: yes
+  copy:
+    dest: /etc/modules-load.d/dell-smm-hwmon.conf
+    content: |
+      dell-smm-hwmon
+    mode: '0644'
+
+- name: load dell-smm-hwmon now
+  become: yes
+  community.general.modprobe:
+    name: dell-smm-hwmon
+    state: present

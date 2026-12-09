@@ -27,6 +27,9 @@ all:
       hosts:
         pi5:
         pi:
+    dell_smm:
+      hosts:
+        cthulhu:
     monitored:
       children:
         arch:

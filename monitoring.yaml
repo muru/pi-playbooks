@@ -8,3 +8,8 @@
   roles:
     - {role: 'update-metrics', tags: 'update-metrics'}
     - {role: 'pq-crypto', tags: 'pq-crypto'}
+
+# Fan speeds for the Alienware Aurora R7 (cthulhu) via dell-smm-hwmon, read by node_exporter's hwmon collector.
+- hosts: dell_smm
+  roles:
+    - {role: 'dell-smm-fans', tags: 'dell-smm-fans'}
