@@ -30,6 +30,12 @@ all:
     dell_smm:
       hosts:
         cthulhu:
+    rapl:
+      hosts:
+        cthulhu:
+    pmic:
+      hosts:
+        pi5:
     monitored:
       children:
         arch:

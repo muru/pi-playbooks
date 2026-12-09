@@ -1,0 +1,2 @@
+# Reapply the tmpfiles permissions when the powercap zones appear (they can show up after systemd-tmpfiles ran at boot)
+SUBSYSTEM=="powercap", ACTION=="add", RUN+="/usr/bin/systemd-tmpfiles --prefix=/sys/class/powercap --create"

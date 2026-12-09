@@ -13,3 +13,10 @@
 - hosts: dell_smm
   roles:
     - {role: 'dell-smm-fans', tags: 'dell-smm-fans'}
+
+# CPU energy (RAPL, cthulhu) and Raspberry Pi 5 rail power (pi5) for node_exporter.
+- hosts: rapl:pmic
+  vars:
+    textfile_dir: /var/lib/node_exporter/textfile
+  roles:
+    - {role: 'power-metrics', tags: 'power-metrics'}

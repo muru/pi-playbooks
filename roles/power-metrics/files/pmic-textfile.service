@@ -1,0 +1,6 @@
+[Unit]
+Description=Export Raspberry Pi 5 PMIC rail power for node_exporter
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/pmic-textfile

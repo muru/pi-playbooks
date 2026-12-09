@@ -15,5 +15,8 @@ Playbook for my Raspberry Pi
   `software_update_available`. Tracked items are listed per host in `host_vars/`.
 - `dell-smm-fans` (group `dell_smm`, cthulhu): loads `dell-smm-hwmon` at boot with `ignore_dmi=1` (the BIOS
   vendor is "Alienware") so node_exporter exports the Aurora R7's CPU/motherboard/video fan speeds. Read-only.
+- `power-metrics` (groups `rapl` = cthulhu, `pmic` = pi5): lets node_exporter read the Intel RAPL energy counters
+  (tmpfiles + udev rule; the kernel makes them root-only because of CVE-2020-8694) and exports Raspberry Pi 5 PMIC
+  rail power (`pmic_power_watts`, `pmic_rail_power_watts`) through a root textfile timer.
 - `pq-crypto`: asserts sshd offers a post-quantum key exchange (OpenSSH >= 9.0 defaults to one), enables
   `X25519MLKEM768` in nginx (group `nginx`, needs OpenSSL >= 3.5) and reissues RSA certificates as ECDSA.

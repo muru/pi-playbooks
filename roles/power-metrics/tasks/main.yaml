@@ -1,0 +1,52 @@
+---
+# CPU energy on Intel hosts (group `rapl`) and Raspberry Pi 5 rail power (group `pmic`) for node_exporter.
+- name: RAPL energy counters
+  when: "'rapl' in group_names"
+  block:
+    # The kernel makes energy_uj root-only because of the Platypus side channel (CVE-2020-8694).
+    - name: let node_exporter read energy_uj
+      become: yes
+      copy:
+        src: node-exporter-rapl.conf
+        dest: /etc/tmpfiles.d/node-exporter-rapl.conf
+        mode: '0644'
+
+    - name: reapply when zones appear
+      become: yes
+      copy:
+        src: 99-rapl-node-exporter.rules
+        dest: /etc/udev/rules.d/99-rapl-node-exporter.rules
+        mode: '0644'
+
+    - name: apply now
+      become: yes
+      command: systemd-tmpfiles --prefix=/sys/class/powercap --create
+      changed_when: false
+
+- name: Raspberry Pi 5 PMIC
+  when: "'pmic' in group_names"
+  block:
+    - name: exporter script
+      become: yes
+      copy:
+        src: pmic-textfile
+        dest: /usr/local/bin/pmic-textfile
+        mode: '0755'
+
+    - name: exporter units
+      become: yes
+      copy:
+        src: "{{ item }}"
+        dest: "/etc/systemd/system/{{ item }}"
+        mode: '0644'
+      loop:
+        - pmic-textfile.service
+        - pmic-textfile.timer
+
+    - name: frequent timer
+      become: yes
+      systemd:
+        name: pmic-textfile.timer
+        state: started
+        enabled: yes
+        daemon_reload: yes

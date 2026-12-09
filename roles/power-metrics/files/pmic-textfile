@@ -1,0 +1,55 @@
+#!/usr/bin/python3
+# Writes Raspberry Pi 5 PMIC rail power for node_exporter's textfile collector.
+# Needs root: /dev/vcio_gencmd is mode 0600.
+import os
+import re
+import subprocess
+import sys
+import tempfile
+
+DIR = "/var/lib/node_exporter/textfile"
+OUT = os.path.join(DIR, "pmic.prom")
+
+try:
+    raw = subprocess.run(["vcgencmd", "pmic_read_adc"], check=True, capture_output=True, text=True, timeout=10).stdout
+except (OSError, subprocess.SubprocessError):
+    # Don't leave stale values behind
+    try:
+        os.remove(OUT)
+    except FileNotFoundError:
+        pass
+    sys.exit(1)
+
+amps, volts = {}, {}
+for line in raw.splitlines():
+    m = re.match(r"\s*(\w+)_([AV]) (?:current|volt)\(\d+\)=([\d.]+)", line)
+    if m:
+        (amps if m[2] == "A" else volts)[m[1]] = float(m[3])
+
+rails = {r: amps[r] * volts[r] for r in amps if r in volts}
+lines = [
+    "# HELP pmic_rail_power_watts Power on a PMIC rail (voltage times current).",
+    "# TYPE pmic_rail_power_watts gauge",
+]
+lines += [f'pmic_rail_power_watts{{rail="{r}"}} {w:.4f}' for r, w in sorted(rails.items())]
+lines += [
+    "# HELP pmic_power_watts Sum of all PMIC rails; excludes PSU losses and USB/PCIe devices.",
+    "# TYPE pmic_power_watts gauge",
+    f"pmic_power_watts {sum(rails.values()):.4f}",
+]
+if "EXT5V" in volts:
+    lines += [
+        "# HELP pmic_input_volts Supply voltage at the 5V input.",
+        "# TYPE pmic_input_volts gauge",
+        f"pmic_input_volts {volts['EXT5V']}",
+    ]
+
+fd, tmp = tempfile.mkstemp(dir=DIR, prefix=".pmic.")
+try:
+    with os.fdopen(fd, "w") as f:
+        f.write("\n".join(lines) + "\n")
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, OUT)
+except BaseException:
+    os.remove(tmp)
+    raise
